@@ -125,12 +125,18 @@ Future<void> initServices() async {
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   GestureBinding.instance.resamplingEnabled = true;
+  
+  // Initialize audio backend based on platform
+  // Linux/Windows use media_kit (JustAudioMediaKit)
+  // macOS uses native just_audio with CoreAudio
   if (io.Platform.isLinux || io.Platform.isWindows) {
     JustAudioMediaKit.ensureInitialized(
       linux: true,
       windows: true,
     );
   }
+  // Note: macOS uses native just_audio backend (CoreAudio) - no JustAudioMediaKit needed
+  
   await initServices();
   setHighRefreshRate();
   setupPlayerCubit();

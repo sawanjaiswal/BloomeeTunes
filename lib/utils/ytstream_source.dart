@@ -11,8 +11,32 @@ Future<AudioOnlyStreamInfo> getStreamInfoBG(
     String videoId, RootIsolateToken? token, String quality) async {
   BackgroundIsolateBinaryMessenger.ensureInitialized(token!);
   final ytExplode = YoutubeExplode();
-  final manifest = await ytExplode.videos.streams.getManifest(videoId,
-      requireWatchPage: true, ytClients: [YoutubeApiClient.androidVr]);
+
+  // Try clients in order of reliability
+  final clients = [
+    YoutubeApiClient.ios,
+    YoutubeApiClient.androidVr,
+    YoutubeApiClient.tv,
+  ];
+
+  StreamManifest? manifest;
+  Object? lastError;
+  for (final client in clients) {
+    try {
+      manifest = await ytExplode.videos.streams
+          .getManifest(videoId, ytClients: [client]);
+      if (manifest.audioOnly.isNotEmpty) break;
+    } catch (e) {
+      lastError = e;
+      dev.log('Client $client failed: $e', name: 'YTStream');
+    }
+  }
+
+  if (manifest == null || manifest.audioOnly.isEmpty) {
+    throw Exception(
+        'No audio stream available for this video. Last error: $lastError');
+  }
+
   final supportedStreams = manifest.audioOnly.sortByBitrate();
   final audioStream = quality == 'high'
       ? supportedStreams.lastOrNull
